@@ -281,7 +281,7 @@
           <form id="f-ver" class="rc-ver"><input id="i-cod" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="123"><button class="boton prim">Buscar</button></form>
           <div id="ver-res"></div></div>
         <div id="alertas"></div>
-        <div class="tarjeta" id="t-reclamos"><span class="etq">Observaciones de los estudiantes</span><div id="reclamos"><p class="mp-nota">Se abren al publicar las notas.</p></div></div>
+        <div class="tarjeta" id="t-reclamos"><span class="etq">Reclamos de los estudiantes</span><div id="reclamos"><p class="mp-nota">Se abren al publicar las notas.</p></div></div>
         <div class="tarjeta oculto" id="t-stats"><span class="etq">Resultados del examen</span>
           <div class="rc-orden"><span>Aprueba con</span><input class="exp-min" id="i-aprueba" type="number" min="1" max="100" value="${aprueba}"><span>o más</span></div><div id="stats"></div></div>
         <div class="tarjeta"><span class="etq">Estudiantes</span>
@@ -439,7 +439,7 @@
     const extraObs = { asincrona: true, abre: new Date(ahora() - 5000).toISOString(), cierra: null };
     if (!d3) await II.sb.from('estado_sesion').insert({ sesion: SID_OBS, paso: 'obs', extra: extraObs });
     else if (!(d3.extra && d3.extra.abre)) await II.sb.from('estado_sesion').update({ extra: extraObs }).eq('sesion', SID_OBS);
-    await cambiar({ publicado: true, pub: Date.now() }, `Notas publicadas (${Object.keys(notas).length}). Los estudiantes ya pueden enviar observaciones.`);
+    await cambiar({ publicado: true, pub: Date.now() }, `Notas publicadas (${Object.keys(notas).length}). Los estudiantes ya pueden ver su nota y enviar reclamos.`);
   }
 
   // ---------------- observaciones de los estudiantes ----------------
@@ -461,10 +461,10 @@
     claveRec = clave;
     box.dataset.ok = '1';
     box.innerHTML = lista.length
-      ? `<p class="mp-nota">${lista.length} ${lista.length === 1 ? 'estudiante envió' : 'estudiantes enviaron'} observaciones. Van también en el Excel.</p>` + lista.map((a) => `<div class="exp-al alerta"><div class="l1"><b>${esc(a.nombre)}</b><span class="n">${pts(a.cal.total)}/100</span></div>
+      ? `<p class="mp-nota">${lista.length} ${lista.length === 1 ? 'estudiante envió' : 'estudiantes enviaron'} reclamos. Van también en el Excel.</p>` + lista.map((a) => `<div class="exp-al alerta"><div class="l1"><b>${esc(a.nombre)}</b><span class="n">${pts(a.cal.total)}/100</span></div>
           <div class="l2">C.U. ${esc(a.carnet)}; código ${esc(a.cod || '—')}; enviada ${hora(a.rec.creado)}</div>
           ${obsLista(a.rec).map((o) => `<p class="rc-rec"><b>${esc(o.etq)}${o.p ? ` (${RC.TITULO[o.p]}: ${pts(a.cal.res[o.p].pts)}/${RC.MAX[o.p]})` : ''}:</b> ${esc(o.t)}</p>`).join('')}</div>`).join('')
-      : `<p class="mp-nota">${ex.publicado ? 'Todavía nadie envió observaciones.' : 'Se abren al publicar las notas.'}</p>`;
+      : `<p class="mp-nota">${ex.publicado ? 'Todavía nadie envió reclamos.' : 'Se abren al publicar las notas.'}</p>`;
   }
 
   // ---------------- verificar por código ----------------

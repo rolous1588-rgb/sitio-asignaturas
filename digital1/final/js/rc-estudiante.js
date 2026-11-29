@@ -494,10 +494,10 @@
       <div class="mp-res"><div class="grande">${II.fmt(mia.n, 2)}<small> / 100</small></div></div>
       <div class="mp-tabla-scroll"><table class="mp-tabla rc-resumen"><tr><th>Problema</th><th>Puntos</th></tr>${RC.PROB.map((p) => `<tr><td>${RC.TITULO[p]}; ${RC.NOMBRE[p]}</td><td>${II.fmt(mia.p ? mia.p[p] : local.res[p].pts, 2)} / ${RC.MAX[p]}</td></tr>`).join('')}</table></div>
       ${igual ? '' : '<div class="aviso duda">Tu nota se calculó con lo último que llegó al docente. El detalle de abajo es lo que quedó en tu celular y puede no coincidir.</div>'}
-      <p class="mp-nota">✓ completo; ✗ o vacía, 0. Si crees que algo está mal calificado, escribe una <b>observación</b> debajo de esa pregunta y envíalas todas juntas al final.</p>`);
+      <p class="mp-nota">✓ completo; ✗ o vacía, 0. Si crees que algo está mal calificado, escribe tu <b>reclamo</b> en la casilla que está debajo de esa pregunta y envíalos todos juntos al final.</p>`);
     RC.PROB.forEach((p) => { h += detalleProblema(p, local.res[p]); });
-    h += tarjeta(`<span class="etq">Observaciones</span><p>Revisa tu detalle. Si tienes observaciones, escríbelas arriba, debajo de cada pregunta, y envíalas juntas. Puedes volver a enviarlas: vale lo último. El docente las revisará y volverá a publicar las notas si corresponde.</p>
-      <button class="boton prim bloque" id="b-obs">Enviar mis observaciones</button><div id="obs-estado" class="mp-nota">${est.obsEnv ? 'Enviadas ✓ ' + new Date(est.obsEnv).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : ''}</div>`);
+    h += tarjeta(`<span class="etq">Reclamos</span><p>Revisa tu detalle. Si tienes reclamos, escríbelos arriba, debajo de cada pregunta, y envíalos juntos. Puedes volver a enviarlos: vale lo último. El docente las revisará y volverá a publicar las notas si corresponde.</p>
+      <button class="boton prim bloque" id="b-obs">Enviar mis reclamos</button><div id="obs-estado" class="mp-nota">${est.obsEnv ? 'Enviados ✓ ' + new Date(est.obsEnv).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : ''}</div>`);
     CONT(h);
     $$('[data-obs-p]').forEach((ta) => ta.addEventListener('input', () => { est.obs = est.obs || {}; est.obs[ta.dataset.obsP] = ta.value; guardarEst(); }));
     $('#b-obs').onclick = enviarObs;
@@ -541,7 +541,7 @@
       return `<div class="rc-preg"><p class="rc-preg-t"><b>${II.esc(q.t)}</b><span>${II.fmt(Math.round(ptsQ * 100) / 100, 2)} / ${II.fmt(maxQ, 2)}</span></p>
         ${q.html ? `<div class="pd-enun">${q.html}</div>` : ''}${q.tex ? `<div class="ex-func rc-plantilla">\\[${q.tex}\\]</div>` : ''}
         ${detalleFilas(q)}${explica(q)}
-        <label class="campo rc-obs-caja"><span>Observación sobre esta pregunta (opcional)</span><textarea data-obs-p="${q.clave}" rows="2" maxlength="800" placeholder="Escribe qué crees que está mal calificado y por qué">${II.esc(t)}</textarea></label></div>`;
+        <label class="campo rc-obs-caja"><span>Reclamo sobre esta pregunta (opcional)</span><textarea data-obs-p="${q.clave}" rows="2" maxlength="800" placeholder="Escribe qué crees que está mal calificado y por qué">${II.esc(t)}</textarea></label></div>`;
     }).join('');
     return tarjeta(`<span class="etq">${RC.TITULO[p]}; ${P.titulo}; ${II.fmt(res.pts, 2)} / ${RC.MAX[p]}</span>
       <div class="ex-func">${P.enunciado(d)}</div>
@@ -556,7 +556,7 @@
     const textos = {};
     const etq = {};
     gruposObs().forEach((q) => { const t = String((est.obs && est.obs[q.clave]) || '').trim(); if (t) { textos[q.clave] = t.slice(0, 800); etq[q.clave] = q.etq; } });
-    if (!Object.keys(textos).length) { box.textContent = 'Escribe al menos una observación antes de enviar.'; return; }
+    if (!Object.keys(textos).length) { box.textContent = 'Escribe al menos un reclamo antes de enviar.'; return; }
     b.disabled = true;
     box.textContent = 'Enviando…';
     const mia = notas && notas[alumno.reg];
@@ -569,7 +569,7 @@
     if (error) { box.textContent = 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.'; return; }
     est.obsEnv = Date.now();
     guardarEst();
-    box.textContent = 'Enviadas ✓ ' + new Date(est.obsEnv).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
+    box.textContent = 'Enviados ✓ ' + new Date(est.obsEnv).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
   }
 
   // ---------------- pintar ----------------
