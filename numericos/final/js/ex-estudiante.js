@@ -510,7 +510,49 @@
       ${igual ? '' : '<div class="aviso duda">Tu nota se calculó con lo último que llegó al docente. El detalle de abajo es lo que quedó en tu celular y puede no coincidir.</div>'}
       <p class="mp-nota">Cada casilla se califica con <b>tus propios números</b> y se compara hasta el <b>3.er decimal</b>: ✓ completo; ✗ o vacía, 0.</p>`);
     EX.MET.forEach((m) => { h += detalleMetodo(m, local.res[m]); });
+    h += bloqueReclamos();
     CONT(h);
+    engancharReclamos();
+  }
+
+  // ---------------- reclamos (solo hasta el plazo; cada pregunta tiene su casilla) ----------------
+  // Plazo: hoy 29/11 a las 23:59 (hora de Bolivia). Se guarda como respuestas con actividad 'reclamo'.
+  const RECLAMO_HASTA = Date.parse('2026-11-29T23:59:59-04:00');
+  const K_RECL = 'mx-reclamo-' + SID;
+  const RECL_ITEMS = [
+    ...EX.MET.map((m) => ({ k: m, et: EX.TITULO[m] })),
+    ...EX.RAZON.map((q, i) => ({ k: 'r' + (i + 1), et: q.etq }))
+  ];
+  function bloqueReclamos() {
+    const enviado = II.leer(K_RECL, null);
+    if (enviado) return tarjeta(`<span class="etq">Reclamos</span><h2>Reclamo registrado</h2><p>Tu reclamo quedó registrado. Gracias.</p>`);
+    if (Date.now() > RECLAMO_HASTA) return tarjeta(`<span class="etq">Reclamos</span><p>El plazo para reclamar terminó hoy a las 23:59.</p>`);
+    return tarjeta(`<span class="etq">Reclamos; hasta hoy 23:59</span>
+      <p class="mp-nota">Si no estás de acuerdo con algún punto, escribe el motivo en la pregunta correspondiente. Deja en blanco lo que no reclamas.</p>
+      <form id="f-reclamo">${RECL_ITEMS.map((it) => `<label class="campo"><span>${it.et}</span><textarea name="${it.k}" rows="2" maxlength="600"></textarea></label>`).join('')}
+        <p class="mp-nota" id="f-reclamo-msg"></p>
+        <button class="boton" type="submit">Enviar reclamos</button></form>`);
+  }
+  function engancharReclamos() {
+    const f = document.getElementById('f-reclamo');
+    if (!f) return;
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const msg = document.getElementById('f-reclamo-msg');
+      const q = {};
+      RECL_ITEMS.forEach((it) => { const v = (f.elements[it.k].value || '').trim(); if (v) q[it.k] = v; });
+      if (!Object.keys(q).length) { msg.textContent = 'Escribe al menos un reclamo, o cierra la página si no reclamas nada.'; return; }
+      if (Date.now() > RECLAMO_HASTA) { msg.textContent = 'El plazo para reclamar ya terminó.'; return; }
+      msg.textContent = 'Enviando…';
+      try {
+        const { error } = await II.sb.from('respuestas').insert({ sesion: SID, carnet: alumno.carnet, nombre: alumno.nombre, actividad: 'reclamo', respuesta: { q } });
+        if (error) throw error;
+        II.guardar(K_RECL, { t: Date.now(), n: Object.keys(q).length });
+        f.outerHTML = '<p class="mp-nota"><b>Tu reclamo quedó registrado.</b> Gracias.</p>';
+      } catch (e) {
+        msg.textContent = 'No se pudo enviar. Revisa tu conexión e intenta de nuevo.';
+      }
+    });
   }
 
   function detalleMetodo(m, res) {

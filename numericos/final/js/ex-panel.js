@@ -202,6 +202,7 @@
       const a = de(r.carnet, r.nombre);
       const x = r.respuesta || {};
       if (r.actividad === 'ingreso') { a.info = { ...x, ...a.info }; if (x.disp) a.disp.add(x.disp); if (!a.primero || r.creado < a.primero) a.primero = r.creado; return; }
+      if (r.actividad === 'reclamo') { a.reclamos = [...(a.reclamos || []), { t: r.creado, q: x.q || {} }]; return; }
       if (r.actividad !== 'avance') return;
       if (x.disp) a.disp.add(x.disp);
       a.nsnap++;
@@ -394,6 +395,10 @@
     }).join('');
     const obsHora = (ex.obs || {})[a.carnet];
     const pen = (ex.pen || {})[a.carnet];
+    const etqRec = (k) => (EX.MET.includes(k) ? EX.TITULO[k] : (EX.RAZON[Number(String(k).slice(1)) - 1] || {}).etq || k);
+    const bloqueRec = (a.reclamos || []).length
+      ? `<div class="mpp-det rc-rec"><b>Reclamos (${a.reclamos.length})</b>${a.reclamos.map((rc) => `<p class="mp-nota">Enviado ${hora(rc.t)}</p>${Object.entries(rc.q).map(([k, v]) => `<div class="mpp-dfila"><span class="nf">${esc(etqRec(k))}</span> ${esc(String(v))}</div>`).join('')}`).join('')}</div>`
+      : '';
     const bloquePen = `<div class="mpp-det rc-pen"><b>Penalización del docente${pen ? `: −${II.fmt(pen.pts, 2)}` : ''}</b>
         <p class="mp-nota">Puntos que se restan a la nota final (mínimo 0). El estudiante verá la penalización y el motivo. Si ya publicaste, vuelve a publicar.</p>
         <label class="mpp-lab">Puntos a restar<input id="pen-pts" inputmode="decimal" autocomplete="off" value="${pen ? esc(String(pen.pts).replace('.', ',')) : ''}" placeholder="por ejemplo, 30"></label>
@@ -411,6 +416,7 @@
       <p class="mp-nota">C.U. ${esc(a.carnet)}; C.I. ${esc(a.info.ci || '—')}; ${esc(a.info.carrera || '')}<br>
         Código ${esc(codigoDe(a))}; ${a.ndisp} celular${a.ndisp === 1 ? '' : 'es'} (${esc(s.disp || a.info.tipo || '—')}); entró ${hora(a.primero)}; último guardado ${hora(a.snapT)} (${a.nsnap} envíos)</p>
       <div class="mpp-det ex-verif"><b>Código ${esc(codigoDe(a))}</b> — ${verificado ? 'confirmado: coincide con el que muestra su celular.' : 'mira su celular: ¿muestra el mismo número?'}<br><button class="boton ${verificado ? '' : 'prim'}" id="d-ver">${verificado ? 'Quitar confirmación' : 'Confirmar: coincide ✓'}</button></div>
+      ${bloqueRec}
       ${bloquePen}
       <div class="mpp-det"><b>Salidas de la página: ${s.n || 0} (${s.seg || 0} s en total; la más larga ${s.max || 0} s)</b><div class="mpp-dfila">${salidas}${escr}</div>
         <p class="mp-nota">Pérdidas de foco sin salir: ${(s.foco && s.foco.n) || 0} (${(s.foco && s.foco.seg) || 0} s); recargas: ${s.recargas || 0}; pantalla encendida: ${esc(s.pantalla || '—')}${s.abierta ? '; <b>fuera de la página ahora</b>' : ''}</p>
