@@ -132,8 +132,8 @@
 
   // ---------------- piezas ----------------
   const tarjeta = (h, cls = '') => `<div class="tarjeta ${cls}">${h}</div>`;
-  const tn = (x) => MP.d4(x).replace(',', '{,}').replace(/^-/, '-');
-  const fmt = (x) => MP.d4(x).replace(/^-/, '−');
+  const tn = (x) => MP.d3(x).replace(',', '{,}').replace(/^-/, '-');
+  const fmt = (x) => MP.d3(x).replace(/^-/, '−');
   const LAB = { xa: 'X_a', xb: 'X_b', fa: 'f(X_a)', fb: 'f(X_b)', xr: 'X_r', fr: 'f(X_r)', er: '\\text{Error }\\%', xn: 'X_n', fx: 'f(X_n)', dfx: "f'(X_n)", x1: 'X_{n+1}' };
   const lab = (id) => `\\(${LAB[id] || id}\\)`;
 
@@ -234,7 +234,7 @@
       <p>Estás registrado como <b>${II.esc(alumno.nombre)}</b> (C.U. ${II.esc(alumno.carnet)}).</p>
       <div class="ex-codigo">Código <b>${codigo()}</b></div>
       <ul class="ex-reglas">
-        <li>Calculadora simple. <b>4 decimales</b>, redondeando al más cercano; solo se redondea lo que anotas y sigues con el valor anotado.</li>
+        <li>Calculadora simple. <b>3 decimales</b>, redondeando al más cercano; solo se redondea lo que anotas y sigues con el valor anotado. Solo se evalúa hasta el 3.er decimal.</li>
         <li>Puedes escribir con coma o con punto decimal.</li>
         <li>Tres problemas de Física 1 con 3 iteraciones cada uno: bisección, falsa posición y Newton-Raphson, <b>25 puntos</b> de solución cada uno.</li>
         <li>Al final de cada problema hay una pregunta de <b>interpretación</b> del resultado: 9 + 8 + 8 = <b>25 puntos</b>. Pegar texto de otra fuente descuenta <b>30 puntos</b> por cada vez.</li>
@@ -273,7 +273,7 @@
       <p class="ex-datos">${EX.CONTEXTO(m, d)}</p>
       <p>Ecuación que resuelves:</p>
       <div class="ex-func">\\[${d.tex}\\]</div>
-      <p class="ex-datos">${m === 'nr' ? 'Valor inicial' : 'Intervalo inicial'}: ${ini}. Haz <b>3 iteraciones</b> con <b>4 decimales</b>.</p>`);
+      <p class="ex-datos">${m === 'nr' ? 'Valor inicial' : 'Intervalo inicial'}: ${ini}. Haz <b>3 iteraciones</b> con <b>3 decimales</b>.</p>`);
     const em = est[m];
     let listo = true;
     if (m === 'nr') {
@@ -508,7 +508,7 @@
       <p class="mp-nota"><b>Cuenta:</b> ${II.fmt(sol, 2)} + ${II.fmt(mia.razon || 0, 2)}${mia.pen ? ' − ' + II.fmt(mia.pen, 2) : ''} = <b>${II.fmt(mia.n, 2)} / 100</b></p>
       ${mia.fb ? `<div class="aviso info"><b>Comentario del docente:</b><br>${II.esc(mia.fb)}</div>` : ''}
       ${igual ? '' : '<div class="aviso duda">Tu nota se calculó con lo último que llegó al docente. El detalle de abajo es lo que quedó en tu celular y puede no coincidir.</div>'}
-      <p class="mp-nota">Cada casilla se califica con <b>tus propios números</b>: ✓ completo; ≈ error de redondeo, mitad; ✗ o vacía, 0.</p>`);
+      <p class="mp-nota">Cada casilla se califica con <b>tus propios números</b> y se compara hasta el <b>3.er decimal</b>: ✓ completo; ✗ o vacía, 0.</p>`);
     EX.MET.forEach((m) => { h += detalleMetodo(m, local.res[m]); });
     CONT(h);
   }

@@ -18,7 +18,7 @@
   const EX = (window.EX = window.EX || {});
   const G = 9.81;
   const tn = (x) => String(x).replace('.', '{,}');          // número para LaTeX: 2{,}5
-  const P = (x) => '(' + MP.d4(x) + ')';
+  const P = (x) => '(' + MP.d3(x) + ')';
 
   // funciones de la distancia (en el problema se usan con su propio carnet)
   const x1 = (vt, tau) => (t) => vt * (t - tau * (1 - Math.exp(-t / tau)));

@@ -4,13 +4,14 @@
 // No toca la pantalla: lo usan mp-estudiante.js y mp-panel.js (y las pruebas con Node).
 //
 // Regla de redondeo (la misma del examen):
-//   · 4 decimales, al más cercano (si la 5.ª cifra es 5 o más, sube la 4.ª).
+//   · 3 decimales, al más cercano (si la 4.ª cifra es 5 o más, sube la 3.ª). Desde el 29/11 el examen final
+//     evalúa solo hasta el 3.er decimal (pedido del docente).
 //   · Solo se redondea el valor que se anota en la tabla; los cálculos intermedios no.
 //   · La fila siguiente usa el valor anotado (redondeado), no el de la memoria.
 //
 // Revisión de una casilla (comparando con el valor que sale de SUS propios números):
-//   ok  = coincide en los 4 decimales
-//   red = difiere hasta 0,0005 (error de redondeo) → en el examen vale la mitad
+//   ok  = coincide en los 3 decimales (en el examen final: completo)
+//   mal = cualquier diferencia en el 3.er decimal o antes (0 puntos)
 //   mal = más diferencia → 0
 // ============================================================
 (function () {
@@ -25,6 +26,13 @@
   };
   // 4 decimales con coma
   MP.d4 = (x) => (isFinite(x) ? MP.r4(x).toFixed(4).replace('.', ',') : '—');
+  // redondeo a 3 decimales, al más cercano: regla de evaluación del examen final desde el 29/11
+  MP.r3 = (x) => {
+    if (!isFinite(x)) return NaN;
+    const v = Math.floor(Math.abs(x) * 1e3 + 0.5 + 1e-7) / 1e3;
+    return v === 0 ? 0 : x < 0 ? -v : v;
+  };
+  MP.d3 = (x) => (isFinite(x) ? MP.r3(x).toFixed(3).replace('.', ',') : '—');
   // parámetro de una función (2,5 · 3)
   MP.np = (x) => String(x).replace('.', ',');
   // lo que escribió el estudiante: acepta coma o punto decimal y el signo − del teclado
@@ -44,17 +52,7 @@
   // compara lo escrito (ya leído) con el valor esperado
   MP.juzgar = (p, esp) => {
     if (!isFinite(esp)) return { r: 'mal' };
-    const e = MP.r4(esp);
-    const d = Math.abs(p.v - e);
-    if (p.dec <= 4) {
-      const ti = Math.round(p.v * 1e4), ei = Math.round(e * 1e4);
-      if (ti === ei) return { r: 'ok' };
-      if (Math.abs(ti - ei) <= 5) return { r: 'red', msg: 'Casi: revisa el redondeo (4 decimales, al más cercano).' };
-      if (p.dec >= 2 && d < 0.5 * Math.pow(10, -p.dec) + 1e-9) return { r: 'red', msg: 'Casi: anota el resultado con 4 decimales.' };
-      return { r: 'mal' };
-    }
-    if (d <= 0.0005 + 1e-9) return { r: 'red', msg: 'Anota solo 4 decimales, redondeando al más cercano.' };
-    return { r: 'mal' };
+    return MP.r3(p.v) === MP.r3(esp) ? { r: 'ok' } : { r: 'mal' };
   };
 
   // ---------- azar reproducible por carnet ----------
@@ -68,7 +66,7 @@
 
   // ---------- familias de funciones ----------
   // sus(x): la función con el número reemplazado (para las pistas)
-  const P = (x) => '(' + MP.d4(x) + ')';
+  const P = (x) => '(' + MP.d3(x) + ')';
   const coef = (a) => (a === 1 ? '' : MP.np(a) + '·');
   const FAM = {
     B1: { txt: (p) => `x² + ln(x) − ${MP.np(p.a)}`, f: (p) => (x) => x * x + Math.log(x) - p.a, sus: (p, x) => `${P(x)}² + ln${P(x)} − ${MP.np(p.a)}` },
@@ -163,8 +161,8 @@
     if (n === 1) {
       C.push({ id: 'xa', et: 'Xa', tipo: 'fijo', val: d.a });
       C.push({ id: 'xb', et: 'Xb', tipo: 'fijo', val: d.b });
-      C.push({ id: 'fa', et: 'f(Xa)', tipo: 'num', pts: pt.fa, calc: (g) => MP.r4(d.f(g('xa'))), pista: (g) => `f(Xa) = ${d.sus(g('xa'))}` });
-      C.push({ id: 'fb', et: 'f(Xb)', tipo: 'num', pts: pt.fb, calc: (g) => MP.r4(d.f(g('xb'))), pista: (g) => `f(Xb) = ${d.sus(g('xb'))}` });
+      C.push({ id: 'fa', et: 'f(Xa)', tipo: 'num', pts: pt.fa, calc: (g) => MP.r3(d.f(g('xa'))), pista: (g) => `f(Xa) = ${d.sus(g('xa'))}` });
+      C.push({ id: 'fb', et: 'f(Xb)', tipo: 'num', pts: pt.fb, calc: (g) => MP.r3(d.f(g('xb'))), pista: (g) => `f(Xb) = ${d.sus(g('xb'))}` });
     } else {
       const cambiaA = prev.dec === 'a';
       const nota = `En la fila ${n - 1}, Xr reemplazó a ${cambiaA ? 'Xa' : 'Xb'}: ese extremo toma el valor de Xr y su f es f(Xr) de esa fila. El otro extremo y su f se copian igual.`;
@@ -175,17 +173,17 @@
     }
     C.push({
       id: 'xr', et: 'Xr', tipo: 'num', pts: pt.xr,
-      calc: (g) => (fp ? MP.r4(g('xb') - (g('fb') * (g('xa') - g('xb'))) / (g('fa') - g('fb'))) : MP.r4((g('xa') + g('xb')) / 2)),
+      calc: (g) => (fp ? MP.r3(g('xb') - (g('fb') * (g('xa') - g('xb'))) / (g('fa') - g('fb'))) : MP.r3((g('xa') + g('xb')) / 2)),
       pista: (g) => (fp
-        ? `Xr = Xb − f(Xb)·(Xa − Xb) / (f(Xa) − f(Xb)) = ${MP.d4(g('xb'))} − ${P(g('fb'))}·(${MP.d4(g('xa'))} − ${MP.d4(g('xb'))}) / (${MP.d4(g('fa'))} − ${P(g('fb'))})`
-        : `Xr = (Xa + Xb) / 2 = (${MP.d4(g('xa'))} + ${MP.d4(g('xb'))}) / 2`)
+        ? `Xr = Xb − f(Xb)·(Xa − Xb) / (f(Xa) − f(Xb)) = ${MP.d3(g('xb'))} − ${P(g('fb'))}·(${MP.d3(g('xa'))} − ${MP.d3(g('xb'))}) / (${MP.d3(g('fa'))} − ${P(g('fb'))})`
+        : `Xr = (Xa + Xb) / 2 = (${MP.d3(g('xa'))} + ${MP.d3(g('xb'))}) / 2`)
     });
-    C.push({ id: 'fr', et: 'f(Xr)', tipo: 'num', pts: pt.fr, calc: (g) => MP.r4(d.f(g('xr'))), pista: (g) => `f(Xr) = ${d.sus(g('xr'))}` });
+    C.push({ id: 'fr', et: 'f(Xr)', tipo: 'num', pts: pt.fr, calc: (g) => MP.r3(d.f(g('xr'))), pista: (g) => `f(Xr) = ${d.sus(g('xr'))}` });
     if (n === 1) C.push({ id: 'er', et: 'Error %', tipo: 'fijo', val: '---' });
     else C.push({
       id: 'er', et: 'Error %', tipo: 'num', pts: pt.er,
-      calc: (g) => MP.r4((Math.abs(g('xr') - prev.xr) / Math.abs(g('xr'))) * 100),
-      pista: (g) => `Error = |Xr − Xr anterior| / |Xr| × 100 = |${MP.d4(g('xr'))} − ${MP.d4(prev.xr)}| / |${MP.d4(g('xr'))}| × 100`
+      calc: (g) => MP.r3((Math.abs(g('xr') - prev.xr) / Math.abs(g('xr'))) * 100),
+      pista: (g) => `Error = |Xr − Xr anterior| / |Xr| × 100 = |${MP.d3(g('xr'))} − ${MP.d3(prev.xr)}| / |${MP.d3(g('xr'))}| × 100`
     });
     if (n < MP.FILAS) C.push({
       id: 'dec', et: '¿Qué extremo reemplaza Xr?', tipo: 'dec', pts: pt.dec,
@@ -200,17 +198,17 @@
     const C = [];
     if (n === 1) C.push({ id: 'xn', et: 'Xₙ', tipo: 'fijo', val: d.x0 });
     else C.push({ id: 'xn', et: 'Xₙ', tipo: 'num', copia: true, pts: pt.copia, calc: () => prev.x1, pista: () => 'El Xₙ de esta fila es el Xₙ₊₁ de la fila anterior.' });
-    C.push({ id: 'fx', et: 'f(Xₙ)', tipo: 'num', pts: pt.fx, calc: (g) => MP.r4(d.f(g('xn'))), pista: (g) => `f(Xₙ) = ${d.sus(g('xn'))}` });
-    C.push({ id: 'dfx', et: "f'(Xₙ)", tipo: 'num', pts: pt.dfx, calc: (g) => MP.r4(d.df(g('xn'))), pista: (g) => `f'(Xₙ) = ${d.dsus(g('xn'))}` });
+    C.push({ id: 'fx', et: 'f(Xₙ)', tipo: 'num', pts: pt.fx, calc: (g) => MP.r3(d.f(g('xn'))), pista: (g) => `f(Xₙ) = ${d.sus(g('xn'))}` });
+    C.push({ id: 'dfx', et: "f'(Xₙ)", tipo: 'num', pts: pt.dfx, calc: (g) => MP.r3(d.df(g('xn'))), pista: (g) => `f'(Xₙ) = ${d.dsus(g('xn'))}` });
     C.push({
       id: 'x1', et: 'Xₙ₊₁', tipo: 'num', pts: pt.x1,
-      calc: (g) => MP.r4(g('xn') - g('fx') / g('dfx')),
-      pista: (g) => `Xₙ₊₁ = Xₙ − f(Xₙ) / f'(Xₙ) = ${MP.d4(g('xn'))} − ${P(g('fx'))} / ${P(g('dfx'))}`
+      calc: (g) => MP.r3(g('xn') - g('fx') / g('dfx')),
+      pista: (g) => `Xₙ₊₁ = Xₙ − f(Xₙ) / f'(Xₙ) = ${MP.d3(g('xn'))} − ${P(g('fx'))} / ${P(g('dfx'))}`
     });
     C.push({
       id: 'er', et: 'Error %', tipo: 'num', pts: pt.er,
-      calc: (g) => MP.r4((Math.abs(g('x1') - g('xn')) / Math.abs(g('x1'))) * 100),
-      pista: (g) => `Error = |Xₙ₊₁ − Xₙ| / |Xₙ₊₁| × 100 = |${MP.d4(g('x1'))} − ${MP.d4(g('xn'))}| / |${MP.d4(g('x1'))}| × 100`
+      calc: (g) => MP.r3((Math.abs(g('x1') - g('xn')) / Math.abs(g('x1'))) * 100),
+      pista: (g) => `Error = |Xₙ₊₁ − Xₙ| / |Xₙ₊₁| × 100 = |${MP.d3(g('x1'))} − ${MP.d3(g('xn'))}| / |${MP.d3(g('x1'))}| × 100`
     });
     return C;
   }
@@ -249,7 +247,7 @@
         }
       }
       out[c.id] = { exp, r: j.r, msg: j.msg || null, pista: c.pista(g), dep: dep[c.id] };
-      cur[c.id] = !p.vacio && !p.sep && !p.invalido ? p.v : exp;
+      cur[c.id] = !p.vacio && !p.sep && !p.invalido ? p.v : exp; // la cadena usa lo escrito completo; cada casilla se juzga a 3 decimales
     });
     return out;
   };
@@ -310,9 +308,9 @@
       const p = MP.leer(fila.vals[c.id]);
       const bien = !p.vacio && !p.sep && !p.invalido && MP.juzgar(p, exp).r === 'ok';
       // si estaba bien con sus números (pero dependía de una casilla equivocada) se ajusta; si no, se muestra
-      if (!st.fin) { st.fin = bien ? (st.r1 === 'ok' ? 'ok1' : 'ok2') : st.ult === 'ok' ? 'aj' : 'rev'; fila.vals[c.id] = MP.d4(exp); st.pista = null; }
-      else if (!bien) { fila.vals[c.id] = MP.d4(exp); st.fin = 'aj'; }
-      cur[c.id] = MP.r4(exp);
+      if (!st.fin) { st.fin = bien ? (st.r1 === 'ok' ? 'ok1' : 'ok2') : st.ult === 'ok' ? 'aj' : 'rev'; fila.vals[c.id] = MP.d3(exp); st.pista = null; }
+      else if (!bien) { fila.vals[c.id] = MP.d3(exp); st.fin = 'aj'; }
+      cur[c.id] = MP.r3(exp);
     });
   }
 
@@ -321,7 +319,7 @@
     C.forEach((c) => {
       if (c.tipo === 'fijo') o[c.id] = c.val;
       else if (c.tipo === 'dec') o[c.id] = vals[c.id];
-      else o[c.id] = MP.r4(MP.leer(vals[c.id]).v);
+      else o[c.id] = MP.r3(MP.leer(vals[c.id]).v);
     });
     return o;
   };
@@ -351,7 +349,7 @@
       const C = MP.celdas(d, n, prev);
       const ev = MP.evaluar(C, {});
       const vals = {};
-      MP.entradas(C).forEach((c) => { vals[c.id] = c.tipo === 'dec' ? ev[c.id].exp : MP.d4(ev[c.id].exp); });
+      MP.entradas(C).forEach((c) => { vals[c.id] = c.tipo === 'dec' ? ev[c.id].exp : MP.d3(ev[c.id].exp); });
       prev = MP.valoresFinales(C, vals);
       T.push(prev);
     }
