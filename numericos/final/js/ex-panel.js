@@ -416,6 +416,7 @@
       <p class="mp-nota">C.U. ${esc(a.carnet)}; C.I. ${esc(a.info.ci || '—')}; ${esc(a.info.carrera || '')}<br>
         Código ${esc(codigoDe(a))}; ${a.ndisp} celular${a.ndisp === 1 ? '' : 'es'} (${esc(s.disp || a.info.tipo || '—')}); entró ${hora(a.primero)}; último guardado ${hora(a.snapT)} (${a.nsnap} envíos)</p>
       <div class="mpp-det ex-verif"><b>Código ${esc(codigoDe(a))}</b> — ${verificado ? 'confirmado: coincide con el que muestra su celular.' : 'mira su celular: ¿muestra el mismo número?'}<br><button class="boton ${verificado ? '' : 'prim'}" id="d-ver">${verificado ? 'Quitar confirmación' : 'Confirmar: coincide ✓'}</button></div>
+      ${(EX.AJUSTE[String(a.carnet)] || {}).papel ? `<div class="aviso info"><b>Solución en papel</b><br>${esc(EX.AJUSTE[String(a.carnet)].papel)}</div>` : ''}
       ${bloqueRec}
       ${bloquePen}
       <div class="mpp-det"><b>Salidas de la página: ${s.n || 0} (${s.seg || 0} s en total; la más larga ${s.max || 0} s)</b><div class="mpp-dfila">${salidas}${escr}</div>

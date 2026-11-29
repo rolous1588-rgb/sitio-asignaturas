@@ -93,13 +93,23 @@
   EX.MAX = { bis: 30, fp: 35, nr: 35 };
   EX.PESO_MET = 25;   // puntos de solución por método (3 × 25 = 75)
 
+  // Ajustes por estudiante (decisión del docente, 29/11): se califica su procedimiento con
+  // los datos con que empezó. «papel» = aviso que ve el estudiante y el panel.
+  EX.AJUSTE = {
+    '45-1427': {
+      papel: 'Tu solución en papel fue tomada en cuenta. Tu procedimiento de bisección es correcto, pero empezaste con un dato erróneo: la ecuación debía igualarse a 22 m y tú la igualaste a 2 m. Por eso tu solución se calificó con 2 m; tus cálculos siguientes están bien hechos con ese dato.',
+      bis: { d: 2 }
+    }
+  };
+
   // datos del estudiante (compatibles con MP.celdas)
   EX.datos = (met, carnet) => {
     const lista = EX.VARIANTES[met];
     const r = MP.rng(String(carnet) + '|fin1|' + met);
     const v = lista[Math.floor(r() * lista.length)];
     const F = EX.FAM[met];
-    const p = v[0];
+    const aj = (EX.AJUSTE[String(carnet)] || {})[met];
+    const p = Object.assign({}, v[0], aj || {});
     const d = { met, p, f: F.f(p), sus: (x) => F.sus(p, x), tex: 'f(x) = ' + F.tex(p), rad: met === 'nr' };
     if (met === 'nr') {
       d.x0 = v[1];

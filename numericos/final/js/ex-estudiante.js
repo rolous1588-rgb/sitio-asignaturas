@@ -496,6 +496,7 @@
     const rq = mia.rq || [0, 0, 0];
     const descPegado = (mia.pegados || 0) * 30;
     const penM = mia.penM || null;
+    const aj = (EX.AJUSTE[alumno.carnet] || {}).papel;
     let h = tarjeta(`<span class="etq">Examen final; nota publicada</span>
       <div class="mp-res"><div class="grande">${II.fmt(mia.n, 2)}<small> / 100</small></div></div>
       <table class="mp-tabla"><tr><th>Solución (75 %)</th><th>Puntos</th></tr>${EX.MET.map((m) => `<tr><td>${EX.TITULO[m]}</td><td>${II.fmt(pSol(m), 2)} / 25</td></tr>`).join('')}
@@ -506,6 +507,7 @@
       ${mia.pegados ? `<div class="aviso mal"><b>Descuento por pegado:</b> ${mia.pegados} vez(es) × 30 = −${II.fmt(descPegado, 0)} puntos.</div>` : ''}
       ${penM ? `<div class="aviso mal"><b>Penalización del docente:</b> −${II.fmt(penM.pts, 2)} puntos.<br>Motivo: ${II.esc(penM.motivo || '—')}</div>` : ''}
       <p class="mp-nota"><b>Cuenta:</b> ${II.fmt(sol, 2)} + ${II.fmt(mia.razon || 0, 2)}${mia.pen ? ' − ' + II.fmt(mia.pen, 2) : ''} = <b>${II.fmt(mia.n, 2)} / 100</b></p>
+      ${aj ? `<div class="aviso info"><b>Solución en papel</b><br>${II.esc(aj)}</div>` : ''}
       ${mia.fb ? `<div class="aviso info"><b>Comentario del docente:</b><br>${II.esc(mia.fb)}</div>` : ''}
       ${igual ? '' : '<div class="aviso duda">Tu nota se calculó con lo último que llegó al docente. El detalle de abajo es lo que quedó en tu celular y puede no coincidir.</div>'}
       <p class="mp-nota">Cada casilla se califica con <b>tus propios números</b> y se compara hasta el <b>3.er decimal</b>: ✓ completo; ✗ o vacía, 0.</p>`);
