@@ -308,6 +308,8 @@
   // penalización manual del docente (puntos), guardada en extra.pen
   const penDocente = (a) => Number(((ex.pen || {})[a.carnet] || {}).pts) || 0;
   const NOTA_FINAL = (a, rq) => {
+    // regla del docente: un examen observado tiene 0, sin importar lo resuelto
+    if (observadoDe(a)) return 0;
     const sol = EX.MET.reduce((s, m) => s + a.cal.res[m].pts, 0);
     const raz = (rq || []).reduce((s, v) => s + (Number(v) || 0), 0);
     return Math.max(0, Math.round((sol + raz - PEN_PEGADO * pegadosDe(a) - penDocente(a)) * 100) / 100);
