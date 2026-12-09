@@ -224,6 +224,10 @@
 
   const cerca = (v, e, tol) => v !== null && isFinite(v) && Math.abs(v - e) <= tol * Math.max(1, Math.abs(e));
 
+  // Filas en las que el estudiante escribió algo (sin contar ε_a). Mínimo exigido: 3.
+  CM.MIN_FILAS = 3;
+  CM.filasLlenas = (rows) => (rows || []).filter((r) => r && Object.keys(r).some((k) => k !== 'eps' && r[k] !== '' && r[k] !== undefined && r[k] !== null)).length;
+
   // ---------- Revisión de un proyecto ----------
   // rows: filas que escribió el estudiante (valores numéricos o 'a'/'b')
   CM.revisar = (expKey, met, d, rows, res, err) => {
@@ -240,6 +244,8 @@
       return out;
     }
     out.intervalo = I;
+    out.llenas = CM.filasLlenas(rows);
+    if (out.llenas < CM.MIN_FILAS) out.detalle.push('Llena al menos ' + CM.MIN_FILAS + ' filas de iteración (tienes ' + out.llenas + ').');
     const exp = CM.simular(met, P.fn, I[0], I[1]);
     const cols = CM.COLS[met].filter((c) => !c.fijo);
     let ok = 0, total = 0;

@@ -46,7 +46,7 @@
   const N = C.N;
   const cont = document.getElementById('cont');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmt = (x) => (Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0)) ? x.toExponential(3).replace('.', ',') : x.toFixed(4).replace('.', ',');
+  const fmt = (x) => x === undefined || x === null ? '—' : (Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0)) ? x.toExponential(3).replace('.', ',') : x.toFixed(4).replace('.', ',');
   const CARRERAS = ['Ingeniería Eléctrica', 'Ingeniería Electrónica', 'Ingeniería Electromecánica', 'Ingeniería Mecatrónica', 'Ingeniería Biomédica'];
   const blank = () => ({ exp: '', met: '', d: {}, rows: {}, res: '', err: '', raz: '', con: '' });
   let est = JSON.parse(localStorage.getItem('mncasa-v2') || 'null') || { ap: '', no: '', cu: '', car: '', p: [blank(), blank()] };
@@ -132,7 +132,7 @@
         <p class="etq">${I ? 'Intervalo inicial con tus medidas: [' + fmt(I[0]) + ' ; ' + fmt(I[1]) + ']' : 'Con tus medidas todavía no hay un cambio de signo. Completa las medidas.'}</p></div>
       <div class="card"><h3>2 · Método: ${esc(M.t)}</h3>
         <p class="que"><b>Qué se te pide:</b> ${esc(M.que)}</p>
-        ${sim ? rowsHTML(i, P, sim) : '<p class="etq">Las filas aparecen cuando tus medidas den un intervalo válido.</p>'}</div>
+        <p class="etq"><b>Llena al menos ${C.MIN_FILAS} filas</b> (hasta ${N}). Si con tus medidas todavía no hay intervalo, las filas aparecen igual; sus valores dados aparecen cuando completes las medidas.</p>${rowsHTML(i, P, sim || Array.from({ length: N }, () => ({})))}</div>
       <div class="card"><h3>3 · Respuesta final</h3>
         <div class="grid2">
           <label>${esc(E.respuesta)}<input data-s="${i}" data-f="res" inputmode="decimal" value="${esc(P.res)}"></label>
@@ -195,7 +195,7 @@
   }
 
   function resumenHTML(r) {
-    let t = `<b>Revisión automática:</b> datos ${r.datos}/5 · iteraciones ${r.iter}/10 · respuesta ${r.resp}/8 · comparación ${r.comp}/7 → <b>${r.total}/30</b>`;
+    let t = `<b>Filas llenas:</b> ${r.llenas || 0}/${N} (mínimo ${C.MIN_FILAS}) · <b>Revisión automática:</b> datos ${r.datos}/5 · iteraciones ${r.iter}/10 · respuesta ${r.resp}/8 · comparación ${r.comp}/7 → <b>${r.total}/30</b>`;
     if (r.intervalo) t += '<br>Intervalo usado: [' + fmt(r.intervalo[0]) + ' ; ' + fmt(r.intervalo[1]) + ']';
     if (r.detalle.length) t += '<br>' + r.detalle.map(esc).join('<br>');
     return t;
@@ -215,6 +215,8 @@
     if (!A.exp || !A.met || !B.exp || !B.met) { msg.innerHTML = '<span class="mal">Elige experimento y método en los dos proyectos.</span>'; return; }
     if (A.exp === B.exp) { msg.innerHTML = '<span class="mal">Los dos proyectos deben ser experimentos distintos.</span>'; return; }
     if (A.met === B.met) { msg.innerHTML = '<span class="mal">Los dos proyectos deben usar métodos distintos.</span>'; return; }
+    const llenas = (P) => C.filasLlenas(rowsArr(P));
+    if (llenas(A) < C.MIN_FILAS || llenas(B) < C.MIN_FILAS) { msg.innerHTML = '<span class="mal">En cada proyecto llena al menos ' + C.MIN_FILAS + ' filas de iteración.</span>'; return; }
     if (![A.raz, A.con, B.raz, B.con].every((t) => t.trim())) { msg.innerHTML = '<span class="mal">Escribe razonamiento y conclusión en los dos proyectos.</span>'; return; }
     msg.textContent = 'Enviando…';
     const ra = revisarP(A), rb = revisarP(B);
