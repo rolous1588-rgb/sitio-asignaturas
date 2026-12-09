@@ -93,6 +93,11 @@
     return 'No abierto todavía';
   }
 
+  // Hora de Bolivia (UTC−4) para mostrar y para guardar
+  const aLocal = (iso) => (iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'America/La_Paz' }).slice(0, 16).replace(' ', 'T') : '');
+  const deLocal = (v) => (v ? new Date(v + ':00-04:00').toISOString() : null);
+  const verHora = (iso) => (iso ? new Date(iso).toLocaleString('es-BO', { timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'sin fecha');
+
   const mg = (carnet, p) => ((manual[carnet] || {})[p] || {});
   // Total: automático de los dos proyectos (máx. 60) + razonamiento (12 c/u) + conclusión (8 c/u)
   function autoDe(e) {
@@ -138,7 +143,16 @@
       </div>`;
     }).join('');
 
+    const x = (fila && fila.extra) || {};
     cont.innerHTML = `
+      <div class="caja">
+        <h2>Plazo</h2>
+        <p class="etq">Hora de Bolivia (UTC−4). Los estudiantes ven estas mismas fechas.</p>
+        <label>Abre<input type="datetime-local" id="pAbre" style="width:100%" value="${aLocal(x.abre)}"></label>
+        <label>Cierra (vacío = sin hora de cierre)<input type="datetime-local" id="pCierra" style="width:100%" value="${aLocal(x.cierra)}"></label>
+        <button class="btn" id="guardarPlazo">Guardar plazo</button>
+        <p class="etq">Ahora: ${verHora(x.abre) === 'sin fecha' ? 'sin hora de apertura' : 'abre ' + verHora(x.abre)}${x.cierra ? ' · cierra ' + verHora(x.cierra) : ' · sin hora de cierre'}</p>
+      </div>
       <div class="caja">
         <h2>Mini proyectos para casa</h2>
         <p><b>${estadoTexto()}</b></p>
@@ -150,6 +164,11 @@
       </div>
       <div class="caja">${lista || '<p>Todavía no hay entregas.</p>'}</div>`;
 
+    document.getElementById('guardarPlazo').onclick = () => {
+      const a = document.getElementById('pAbre').value, c = document.getElementById('pCierra').value;
+      if (c && a && deLocal(c) <= deLocal(a)) { document.getElementById('msg').textContent = 'La hora de cierre debe ser posterior a la de apertura.'; return; }
+      fijar({ abre: deLocal(a), cierra: deLocal(c) });
+    };
     document.getElementById('abrir').onclick = () => fijar({ abre: new Date().toISOString(), cierra: null });
     document.getElementById('cerrar').onclick = () => fijar({ cierra: new Date().toISOString() });
     document.getElementById('csv').onclick = descargar;

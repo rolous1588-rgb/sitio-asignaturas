@@ -51,6 +51,8 @@
   const blank = () => ({ exp: '', met: '', d: {}, rows: {}, res: '', err: '', raz: '', con: '' });
   let est = JSON.parse(localStorage.getItem('mncasa-v2') || 'null') || { ap: '', no: '', cu: '', car: '', p: [blank(), blank()] };
   let abierto = false;
+  let plazo = { abre: null, cierra: null };
+  const hora = (iso) => new Date(iso).toLocaleString('es-BO', { timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   const guardar = () => { try { localStorage.setItem('mncasa-v2', JSON.stringify(est)); } catch (e) {} };
 
@@ -61,6 +63,7 @@
     const abre = x.abre ? Date.parse(x.abre) : null;
     const cierra = x.cierra ? Date.parse(x.cierra) : null;
     abierto = !!(abre && ahora >= abre && (!cierra || ahora <= cierra));
+    plazo = { abre: x.abre || null, cierra: x.cierra || null };
     return abierto;
   }
 
@@ -164,16 +167,26 @@
       <div class="caja">
         <h2>Hola, ${esc(est.no)}</h2>
         <p>Haz <b>2 mini proyectos</b> distintos, con <b>2 métodos distintos</b>. Las casillas cambian según el método que elijas.</p>
-        ${abierto ? '' : '<p class="msg mal">El plazo todavía no está abierto. Puedes trabajar tus medidas; el envío se habilita cuando el docente abra el plazo.</p>'}
+        <p class="msg"><b>Plazo:</b> ${textoPlazo()}</p>
+        ${abierto ? '' : '<p class="msg mal">El plazo no está abierto ahora. Puedes trabajar tus medidas; el envío se habilita durante el plazo.</p>'}
         <p class="etq"><button class="bt sec" id="cambiar">Cambiar mis datos</button></p>
       </div>
       ${slotHTML(0)}
       ${slotHTML(1)}
       <div class="caja">
+        <p class="etq">Plazo: ${textoPlazo()}</p>
         <button class="bt" id="env">Enviar mis 2 mini proyectos</button>
         <p id="envMsg" class="msg"></p>
       </div>`;
     bind();
+  }
+
+  function textoPlazo() {
+    if (!plazo.abre && !plazo.cierra) return 'el docente todavía no lo ha fijado.';
+    const ahora = Date.now();
+    if (plazo.abre && ahora < Date.parse(plazo.abre)) return 'abre el ' + hora(plazo.abre) + (plazo.cierra ? ' y cierra el ' + hora(plazo.cierra) : '') + '.';
+    if (plazo.cierra && ahora > Date.parse(plazo.cierra)) return 'cerró el ' + hora(plazo.cierra) + '.';
+    return 'abierto' + (plazo.cierra ? ', cierra el ' + hora(plazo.cierra) : ', sin hora de cierre') + '.';
   }
 
   function bind() {
