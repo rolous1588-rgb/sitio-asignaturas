@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Panel · Mini proyecto para casa</title>
+<title>Panel · Mini proyectos para casa</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="../base/me.css?v=2">
@@ -13,19 +13,18 @@
   .btn { min-height:44px; padding:10px 14px; border:0; border-radius:8px; background:#2563eb; color:#fff; font-weight:600; font:inherit; cursor:pointer; margin:4px 4px 4px 0; }
   .btn.sec { background:#e7ebf3; color:#1d2330; }
   .fila { border-bottom:1px solid #eef1f6; padding:10px 0; }
-  .fila b { font-size:15px; }
   .etq { font-size:13px; color:#5b6475; }
-  input { font:inherit; padding:8px; border:1px solid #dfe3ec; border-radius:8px; width:90px; }
-  textarea { font:inherit; width:100%; box-sizing:border-box; min-height:60px; padding:8px; border:1px solid #dfe3ec; border-radius:8px; }
+  input { font:inherit; padding:6px; border:1px solid #dfe3ec; border-radius:8px; width:70px; }
   .det { background:#f7f8fb; border-radius:8px; padding:10px; margin-top:8px; font-size:14px; overflow-wrap:anywhere; }
   .det pre { white-space:pre-wrap; font:inherit; margin:4px 0; }
   .msg { font-size:14px; margin-top:6px; }
+  .login input { width:100%; margin:4px 0; }
 </style>
 </head>
 <body class="est">
 <header class="est-barra">
   <div class="est-barra-in">
-    <div class="marca">Métodos Numéricos<small>Panel · Mini proyecto para casa</small></div>
+    <div class="marca">Métodos Numéricos<small>Panel · Mini proyectos para casa</small></div>
     <span class="punto" id="e-con"></span>
   </div>
 </header>
@@ -33,13 +32,14 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../base/config.js?v=me2"></script>
+<script src="js/casa-motor.js?v=2"></script>
 <script>
 (function () {
   const SID = 'mn-casa';
   const SB = supabase.createClient(window.II_CONFIG.SUPABASE_URL, window.II_CONFIG.SUPABASE_KEY);
+  const C = window.CASA;
   const cont = document.getElementById('cont');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const NOMBRE_EXP = { vaso: 'Vaso cónico', pendulo: 'Péndulo', caida: 'Caída con resistencia' };
   const hora = (t) => (t ? new Date(t).toLocaleString('es-BO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
   let fila = null;
   let entregas = [];
@@ -47,11 +47,11 @@
 
   function pantallaLogin(msg) {
     cont.innerHTML = `
-      <div class="caja">
+      <div class="caja login">
         <h2>Entrar como docente</h2>
         <form id="lg">
-          <p><input id="em" type="email" placeholder="correo" style="width:100%"></p>
-          <p><input id="cl" type="password" placeholder="clave" style="width:100%"></p>
+          <input id="em" type="email" placeholder="correo">
+          <input id="cl" type="password" placeholder="clave">
           <button class="btn" type="submit">Entrar</button>
           <p id="lgm" class="msg">${esc(msg || '')}</p>
         </form>
@@ -93,44 +93,59 @@
     return 'No abierto todavía';
   }
 
-  async function fijar(cambios) {
-    const f = await asegurarFila();
-    const extra = Object.assign({}, f.extra || {}, cambios);
-    await SB.from('estado_sesion').update({ extra, actualizado: new Date().toISOString() }).eq('sesion', SID);
-    fila = await asegurarFila();
-    await arranque2();
+  const mg = (carnet, p) => ((manual[carnet] || {})[p] || {});
+  // Total: automático de los dos proyectos (máx. 60) + razonamiento (12 c/u) + conclusión (8 c/u)
+  function autoDe(e) {
+    const p = (e.respuesta && e.respuesta.p) || [];
+    return ((p[0] && p[0].auto && p[0].auto.total) || 0) + ((p[1] && p[1].auto && p[1].auto.total) || 0);
   }
+  function manualDe(carnet) {
+    let t = 0;
+    ['p0', 'p1'].forEach((k) => { const m = mg(carnet, k); t += (Number(m.r) || 0) + (Number(m.c) || 0); });
+    return t;
+  }
+  const totalDe = (e) => autoDe(e) + manualDe(e.carnet);
+  const NOM = (k) => (C.EXP[k] ? C.EXP[k].titulo : k);
+  const METN = (m) => (C.METODOS[m] ? C.METODOS[m].t : m);
 
-  function total(e) {
-    const m = manual[e.carnet] || {};
-    const r = Number(m.r) || 0, c = Number(m.c) || 0;
-    return (e.puntaje || 0) + r + c;
+  async function guardarManual(carnet, p, campo, valor) {
+    const max = campo === 'r' ? 12 : 8;
+    const v = Math.max(0, Math.min(max, Number(valor) || 0));
+    manual[carnet] = Object.assign({}, manual[carnet] || {}, { [p]: Object.assign({}, (manual[carnet] || {})[p] || {}, { [campo]: v }) });
+    const f = await asegurarFila();
+    const extra = Object.assign({}, f.extra || {}, { manual });
+    await SB.from('estado_sesion').update({ extra, actualizado: new Date().toISOString() }).eq('sesion', SID);
   }
 
   function pintar() {
     const lista = entregas.map((e) => {
       const r = e.respuesta || {};
-      const m = manual[e.carnet] || {};
+      const p = r.p || [];
+      const resumen = p.map((x, i) => `Proyecto ${i + 1}: ${esc(NOM(x.exp))}, ${esc(METN(x.met))}`).join(' · ');
+      const manualCampos = ['p0', 'p1'].map((k, i) => {
+        const m = mg(e.carnet, k);
+        return `<div>Proyecto ${i + 1} · razonamiento <input data-c="${esc(e.carnet)}" data-p="${k}" data-campo="r" inputmode="numeric" value="${esc(m.r ?? '')}" placeholder="0–12"> /12 · conclusión <input data-c="${esc(e.carnet)}" data-p="${k}" data-campo="c" inputmode="numeric" value="${esc(m.c ?? '')}" placeholder="0–8"> /8</div>`;
+      }).join('');
       return `
       <div class="fila">
         <b>${esc(e.nombre)}</b> <span class="etq">C.U. ${esc(e.carnet)} · ${esc(r.car || '')}</span><br>
-        <span class="etq">${esc(NOMBRE_EXP[r.exp] || r.exp)} · enviado ${hora(e.creado)}</span><br>
-        Automático: <b>${e.puntaje || 0}</b>/60 ·
-        Razonamiento <input data-k="${esc(e.carnet)}" data-t="r" inputmode="numeric" value="${esc(m.r ?? '')}" placeholder="0–25"> /25 ·
-        Conclusión <input data-k="${esc(e.carnet)}" data-t="c" inputmode="numeric" value="${esc(m.c ?? '')}" placeholder="0–15"> /15 ·
-        Total <b>${total(e)}</b>/100
+        <span class="etq">${resumen} · enviado ${hora(e.creado)}</span><br>
+        Automático: <b>${autoDe(e)}</b>/60
+        ${manualCampos}
+        Total <b>${totalDe(e)}</b>/100
         <div><button class="btn sec" data-ver="${esc(e.carnet)}">Ver detalle</button></div>
         <div id="det-${esc(e.carnet)}" class="det" hidden></div>
       </div>`;
     }).join('');
+
     cont.innerHTML = `
       <div class="caja">
-        <h2>Mini proyecto para casa</h2>
+        <h2>Mini proyectos para casa</h2>
         <p><b>${estadoTexto()}</b></p>
         <button class="btn" id="abrir">Abrir ahora</button>
         <button class="btn sec" id="cerrar">Cerrar ahora</button>
         <button class="btn sec" id="csv">Descargar Excel</button>
-        <p class="etq">Entregas: ${entregas.length}. Automático = datos, respuesta final y comparación (60). Razonamiento (25) y conclusión (15) los pones tú.</p>
+        <p class="etq">Entregas: ${entregas.length}. Automático = datos, iteraciones, respuesta final y comparación (30 por proyecto). Razonamiento (12) y conclusión (8) por proyecto los pones tú.</p>
         <p id="msg" class="msg"></p>
       </div>
       <div class="caja">${lista || '<p>Todavía no hay entregas.</p>'}</div>`;
@@ -138,46 +153,56 @@
     document.getElementById('abrir').onclick = () => fijar({ abre: new Date().toISOString(), cierra: null });
     document.getElementById('cerrar').onclick = () => fijar({ cierra: new Date().toISOString() });
     document.getElementById('csv').onclick = descargar;
-    cont.querySelectorAll('input[data-k]').forEach((i) => i.addEventListener('change', async () => {
-      const k = i.dataset.k, t = i.dataset.t;
-      const v = Math.max(0, Math.min(t === 'r' ? 25 : 15, Number(i.value) || 0));
-      manual[k] = Object.assign({}, manual[k] || {}, { [t]: v });
-      const f = await asegurarFila();
-      const extra = Object.assign({}, f.extra || {}, { manual });
-      await SB.from('estado_sesion').update({ extra, actualizado: new Date().toISOString() }).eq('sesion', SID);
+
+    cont.querySelectorAll('input[data-c]').forEach((i) => i.addEventListener('change', async () => {
+      await guardarManual(i.dataset.c, i.dataset.p, i.dataset.campo, i.value);
       document.getElementById('msg').textContent = 'Guardado.';
       pintar();
     }));
+
     cont.querySelectorAll('[data-ver]').forEach((b) => b.onclick = () => {
       const box = document.getElementById('det-' + b.dataset.ver);
       if (!box.hidden) { box.hidden = true; return; }
       const e = entregas.find((x) => x.carnet === b.dataset.ver);
-      const r = (e && e.respuesta) || {};
-      const d = r.datos || {};
-      const datos = Object.keys(d).map((k) => k + ' = ' + (d[k] ?? '—')).join(' · ');
-      const a = r.auto || {};
-      box.innerHTML = `
-        <div><b>Datos:</b> ${esc(datos)}</div>
-        <div><b>Método:</b> ${esc(r.met || '—')}</div>
-        <div><b>Iteraciones:</b><pre>${esc(r.its || '—')}</pre></div>
-        <div><b>Respuesta final:</b> ${esc(r.res || '—')} · <b>Comparación:</b> ${esc(r.err || '—')} %</div>
-        <div><b>Revisión automática:</b> datos ${a.datos ?? 0}/10 · respuesta ${a.respuesta ?? 0}/30 · comparación ${a.comparacion ?? 0}/20</div>
-        <div><b>Razonamiento:</b><pre>${esc(r.raz || '—')}</pre></div>
-        <div><b>Conclusión:</b><pre>${esc(r.con || '—')}</pre></div>`;
+      const p = (e && e.respuesta && e.respuesta.p) || [];
+      box.innerHTML = p.map((x, i) => {
+        const d = x.d || {};
+        const datos = Object.keys(d).map((k) => k + ' = ' + (d[k] ?? '—')).join(' · ');
+        const filas = (x.filas || []).map((f, k) => `Fila ${k + 1}: ${Object.keys(f).filter((c) => f[c] !== '' && f[c] !== undefined).map((c) => c + '=' + f[c]).join(' · ') || '—'}`).join('<br>');
+        const a = x.auto || {};
+        return `<div class="caja" style="margin:8px 0">
+          <b>Proyecto ${i + 1}: ${esc(NOM(x.exp))}, ${esc(METN(x.met))}</b>
+          <div><b>Datos:</b> ${esc(datos)}</div>
+          <div><b>Filas:</b><pre>${esc(filas)}</pre></div>
+          <div><b>Respuesta final:</b> ${esc(x.res || '—')} · <b>Comparación:</b> ${esc(x.err || '—')} %</div>
+          <div><b>Automático:</b> datos ${a.datos ?? 0}/5 · iteraciones ${a.iter ?? 0}/10 · respuesta ${a.resp ?? 0}/8 · comparación ${a.comp ?? 0}/7 = ${a.total ?? 0}/30</div>
+          ${a.detalle && a.detalle.length ? `<div class="etq">${a.detalle.map(esc).join('<br>')}</div>` : ''}
+          <div><b>Razonamiento:</b><pre>${esc(x.raz || '—')}</pre></div>
+          <div><b>Conclusión:</b><pre>${esc(x.con || '—')}</pre></div>
+        </div>`;
+      }).join('');
       box.hidden = false;
     });
   }
 
+  async function fijar(cambios) {
+    const f = await asegurarFila();
+    const extra = Object.assign({}, f.extra || {}, cambios);
+    await SB.from('estado_sesion').update({ extra, actualizado: new Date().toISOString() }).eq('sesion', SID);
+    await arranque2();
+  }
+
   function descargar() {
-    const filas = [['C.U.', 'Nombre', 'Carrera', 'Experimento', 'Automático', 'Razonamiento', 'Conclusión', 'Total']];
+    const filas = [['C.U.', 'Nombre', 'Carrera', 'Proyecto 1', 'Método 1', 'Proyecto 2', 'Método 2', 'Automático', 'Razonamiento y conclusión', 'Total']];
     entregas.forEach((e) => {
-      const r = e.respuesta || {}, m = manual[e.carnet] || {};
-      filas.push([e.carnet, e.nombre, r.car || '', NOMBRE_EXP[r.exp] || '', e.puntaje || 0, m.r ?? '', m.c ?? '', total(e)]);
+      const r = e.respuesta || {}, p = r.p || [];
+      const mp = (k) => { const m = mg(e.carnet, k); return (Number(m.r) || 0) + (Number(m.c) || 0); };
+      filas.push([e.carnet, e.nombre, r.car || '', NOM((p[0] || {}).exp), METN((p[0] || {}).met), NOM((p[1] || {}).exp), METN((p[1] || {}).met), autoDe(e), mp('p0') + mp('p1'), totalDe(e)]);
     });
     const txt = filas.map((f) => f.map((v) => String(v).replace(/;/g, ',').replace(/\./g, ',')).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/csv' }));
-    a.download = 'mini-proyecto-casa.csv';
+    a.download = 'mini-proyectos-casa.csv';
     a.click();
   }
 

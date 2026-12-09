@@ -3,30 +3,33 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mini proyecto para casa · Métodos Numéricos</title>
+<title>Mini proyectos para casa · Métodos Numéricos</title>
 <meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="../base/me.css?v=2">
 <style>
   .caja { background:#fff; border:1px solid #dfe3ec; border-radius:12px; padding:14px; margin:12px 0; }
   .caja h2 { font-size:18px; margin:0 0 8px; }
-  .caja textarea { min-height:90px; }
-  .opc { display:grid; gap:10px; }
-  .opc button { text-align:left; }
-  .pasos li { margin-bottom:6px; }
+  .card { border:1px solid #e6e9f1; border-radius:10px; padding:10px; margin:10px 0; }
+  .card h3 { font-size:16px; margin:0 0 6px; }
+  .que { background:#eef4ff; border-radius:8px; padding:8px 10px; font-size:14px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
   @media (max-width:420px) { .grid2 { grid-template-columns:1fr; } }
-  .msg { font-size:14px; margin-top:8px; }
+  label { display:block; font-size:14px; margin-bottom:8px; }
+  input, select, textarea { width:100%; box-sizing:border-box; font:inherit; padding:10px; border:1px solid #dfe3ec; border-radius:8px; background:#fff; }
+  textarea { min-height:90px; }
+  .etq { font-size:13px; color:#5b6475; }
+  .pasos li { margin-bottom:6px; }
+  .bt { min-height:44px; padding:10px 14px; border:0; border-radius:8px; background:#2563eb; color:#fff; font-weight:600; font:inherit; cursor:pointer; width:100%; margin-top:6px; }
+  .bt.sec { background:#e7ebf3; color:#1d2330; }
+  .msg { font-size:14px; margin-top:8px; overflow-wrap:anywhere; }
   .ok { color:#15803d; font-weight:600; }
   .mal { color:#b91c1c; font-weight:600; }
-  label { display:block; font-size:14px; margin-bottom:8px; }
-  input, select, textarea { width:100%; box-sizing:border-box; font:inherit; padding:10px; border:1px solid #dfe3ec; border-radius:8px; }
-  .etq { font-size:13px; color:#5b6475; }
 </style>
 </head>
 <body class="est">
 <header class="est-barra">
   <div class="est-barra-in">
-    <div class="marca">Métodos Numéricos<small>Mini proyecto para casa</small></div>
+    <div class="marca">Métodos Numéricos<small>Mini proyectos para casa</small></div>
     <span class="punto" id="e-con"></span>
   </div>
 </header>
@@ -34,19 +37,22 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../base/config.js?v=me2"></script>
-<script src="js/casa-motor.js?v=1"></script>
+<script src="js/casa-motor.js?v=2"></script>
 <script>
 (function () {
   const SID = 'mn-casa';
   const SB = supabase.createClient(window.II_CONFIG.SUPABASE_URL, window.II_CONFIG.SUPABASE_KEY);
   const C = window.CASA;
+  const N = C.N;
   const cont = document.getElementById('cont');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = (x) => (Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0)) ? x.toExponential(3).replace('.', ',') : x.toFixed(4).replace('.', ',');
   const CARRERAS = ['Ingeniería Eléctrica', 'Ingeniería Electrónica', 'Ingeniería Electromecánica', 'Ingeniería Mecatrónica', 'Ingeniería Biomédica'];
-  let est = JSON.parse(localStorage.getItem('mncasa-v1') || 'null') || { ap: '', no: '', cu: '', car: '', exp: null, d: {}, met: '', its: '', res: '', err: '', raz: '', con: '' };
-  let abierto = null; // estado de la ventana (extra.abre / cierra)
+  const blank = () => ({ exp: '', met: '', d: {}, rows: {}, res: '', err: '', raz: '', con: '' });
+  let est = JSON.parse(localStorage.getItem('mncasa-v2') || 'null') || { ap: '', no: '', cu: '', car: '', p: [blank(), blank()] };
+  let abierto = false;
 
-  const guardar = () => { try { localStorage.setItem('mncasa-v1', JSON.stringify(est)); } catch (e) {} };
+  const guardar = () => { try { localStorage.setItem('mncasa-v2', JSON.stringify(est)); } catch (e) {} };
 
   async function leerVentana() {
     const { data } = await SB.from('estado_sesion').select('extra').eq('sesion', SID).maybeSingle();
@@ -58,18 +64,183 @@
     return abierto;
   }
 
+  // Lee todo lo escrito en la pantalla y lo guarda en el celular
+  function leer() {
+    cont.querySelectorAll('[data-s]').forEach((el) => {
+      const P = est.p[+el.dataset.s];
+      if (!P) return;
+      if (el.dataset.d) P.d[el.dataset.d] = el.value;
+      else if (el.dataset.row !== undefined) {
+        const k = el.dataset.row;
+        P.rows[k] = P.rows[k] || {};
+        P.rows[k][el.dataset.col] = el.value;
+      } else if (el.dataset.f) P[el.dataset.f] = el.value;
+    });
+    guardar();
+  }
+
+  const dNum = (P, E) => {
+    const o = {};
+    E.campos.forEach((c) => { o[c.k] = C.num(P.d[c.k]); });
+    return o;
+  };
+  const dOk = (d, E) => E.campos.every((c) => d[c.k] !== null && d[c.k] > 0);
+  const rowsArr = (P) => { const a = []; for (let k = 0; k < N; k++) a.push(P.rows[k] || {}); return a; };
+
+  function intervaloDe(P) {
+    const E = C.EXP[P.exp];
+    const d = dNum(P, E);
+    if (!dOk(d, E)) return null;
+    const pr = E.prep(d);
+    return C.intervalo(pr.fn, pr.lo, pr.hi, pr.log);
+  }
+
+  function filasCorrectas(P) {
+    const E = C.EXP[P.exp];
+    const d = dNum(P, E);
+    const I = intervaloDe(P);
+    if (!I) return null;
+    return C.simular(P.met, E.prep(d).fn, I[0], I[1]);
+  }
+
+  function rowsHTML(i, P, sim) {
+    const cols = C.COLS[P.met];
+    return sim.map((f, k) => {
+      const r = P.rows[k] || {};
+      const info = f.a !== undefined ? `<div class="etq">Intervalo de esta fila: [${fmt(f.a)} ; ${fmt(f.b)}]</div>` : '';
+      const fijos = cols.filter((c) => c.fijo).map((c) => `<div class="etq">${esc(c.t)} = <b>${fmt(f[c.k])}</b></div>`).join('');
+      const celdas = cols.filter((c) => !c.fijo).map((c) => c.sel
+        ? `<label>${esc(c.t)}<select data-s="${i}" data-row="${k}" data-col="${c.k}"><option value="">—</option><option value="a" ${r[c.k] === 'a' ? 'selected' : ''}>a</option><option value="b" ${r[c.k] === 'b' ? 'selected' : ''}>b</option></select></label>`
+        : `<label>${esc(c.t)}<input data-s="${i}" data-row="${k}" data-col="${c.k}" inputmode="decimal" value="${esc(r[c.k] || '')}"></label>`
+      ).join('');
+      const eps = k >= 1 ? `<label>ε_a de esta fila (%)<input data-s="${i}" data-row="${k}" data-col="eps" inputmode="decimal" value="${esc(r.eps || '')}"></label>` : '';
+      return `<div class="card"><b>Fila ${k + 1}</b>${info}${fijos}<div class="grid2">${celdas}${eps}</div></div>`;
+    }).join('');
+  }
+
+  function cuerpoHTML(i) {
+    const P = est.p[i];
+    const E = C.EXP[P.exp];
+    const M = C.METODOS[P.met];
+    const I = intervaloDe(P);
+    const sim = filasCorrectas(P);
+    return `
+      <div class="card"><h3>${esc(E.titulo)}</h3><p class="etq">Material: ${esc(E.material)}</p>
+        <ol class="pasos">${E.pasos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol></div>
+      <div class="card"><h3>1 · Tus medidas</h3>
+        <div class="grid2">${E.campos.map((c) => `<label>${esc(c.t)}<input data-s="${i}" data-d="${c.k}" inputmode="decimal" value="${esc(P.d[c.k] || '')}"></label>`).join('')}</div>
+        <p class="etq">${I ? 'Intervalo inicial con tus medidas: [' + fmt(I[0]) + ' ; ' + fmt(I[1]) + ']' : 'Con tus medidas todavía no hay un cambio de signo. Completa las medidas.'}</p></div>
+      <div class="card"><h3>2 · Método: ${esc(M.t)}</h3>
+        <p class="que"><b>Qué se te pide:</b> ${esc(M.que)}</p>
+        ${sim ? rowsHTML(i, P, sim) : '<p class="etq">Las filas aparecen cuando tus medidas den un intervalo válido.</p>'}</div>
+      <div class="card"><h3>3 · Respuesta final</h3>
+        <div class="grid2">
+          <label>${esc(E.respuesta)}<input data-s="${i}" data-f="res" inputmode="decimal" value="${esc(P.res)}"></label>
+          <label>${esc(E.comparar)}<input data-s="${i}" data-f="err" inputmode="decimal" value="${esc(P.err)}"></label>
+        </div>
+        <p class="etq">${esc(E.errorTexto)}</p></div>
+      <div class="card"><h3>4 · Razonamiento y conclusión</h3>
+        <label>¿Por qué elegiste este método? ¿Qué fuentes de error tienen tus medidas?<textarea data-s="${i}" data-f="raz">${esc(P.raz)}</textarea></label>
+        <label>Conclusión: qué obtuviste y qué significa<textarea data-s="${i}" data-f="con">${esc(P.con)}</textarea></label></div>
+      <button class="bt sec" data-rev="${i}">Revisar este proyecto</button>
+      <div id="rev${i}" class="msg"></div>`;
+  }
+
+  function slotHTML(i) {
+    const P = est.p[i];
+    const otro = est.p[1 - i];
+    const expOpts = Object.keys(C.EXP).map((k) => `<option value="${k}" ${k === P.exp ? 'selected' : ''} ${k === otro.exp ? 'disabled' : ''}>${esc(C.EXP[k].titulo)}</option>`).join('');
+    const metOpts = Object.keys(C.METODOS).map((m) => `<option value="${m}" ${m === P.met ? 'selected' : ''} ${m === otro.met ? 'disabled' : ''}>${esc(C.METODOS[m].t)}</option>`).join('');
+    const cuerpo = (P.exp && P.met) ? cuerpoHTML(i) : '<p class="etq">Elige el experimento y el método para ver las casillas.</p>';
+    return `<div class="caja"><h2>Proyecto ${i + 1}</h2>
+      <div class="grid2">
+        <label>Experimento<select data-s="${i}" data-f="exp"><option value="">Elige</option>${expOpts}</select></label>
+        <label>Método<select data-s="${i}" data-f="met"><option value="">Elige</option>${metOpts}</select></label>
+      </div>${cuerpo}</div>`;
+  }
+
+  function pintar() {
+    cont.innerHTML = `
+      <div class="caja">
+        <h2>Hola, ${esc(est.no)}</h2>
+        <p>Haz <b>2 mini proyectos</b> distintos, con <b>2 métodos distintos</b>. Las casillas cambian según el método que elijas.</p>
+        ${abierto ? '' : '<p class="msg mal">El plazo todavía no está abierto. Puedes trabajar tus medidas; el envío se habilita cuando el docente abra el plazo.</p>'}
+        <p class="etq"><button class="bt sec" id="cambiar">Cambiar mis datos</button></p>
+      </div>
+      ${slotHTML(0)}
+      ${slotHTML(1)}
+      <div class="caja">
+        <button class="bt" id="env">Enviar mis 2 mini proyectos</button>
+        <p id="envMsg" class="msg"></p>
+      </div>`;
+    bind();
+  }
+
+  function bind() {
+    cont.querySelectorAll('[data-s]').forEach((el) => {
+      el.addEventListener('input', () => leer());
+      el.addEventListener('change', () => {
+        leer();
+        if (el.dataset.f === 'exp' || el.dataset.f === 'met' || el.dataset.d) pintar();
+      });
+    });
+    cont.querySelectorAll('[data-rev]').forEach((b) => b.onclick = () => { leer(); revisarSlot(+b.dataset.rev); });
+    document.getElementById('cambiar').onclick = () => { leer(); registro(); };
+    document.getElementById('env').onclick = enviar;
+  }
+
+  function revisarP(P) {
+    const E = C.EXP[P.exp];
+    return C.revisar(P.exp, P.met, dNum(P, E), rowsArr(P), C.num(P.res), C.num(P.err));
+  }
+
+  function resumenHTML(r) {
+    let t = `<b>Revisión automática:</b> datos ${r.datos}/5 · iteraciones ${r.iter}/10 · respuesta ${r.resp}/8 · comparación ${r.comp}/7 → <b>${r.total}/30</b>`;
+    if (r.intervalo) t += '<br>Intervalo usado: [' + fmt(r.intervalo[0]) + ' ; ' + fmt(r.intervalo[1]) + ']';
+    if (r.detalle.length) t += '<br>' + r.detalle.map(esc).join('<br>');
+    return t;
+  }
+
+  function revisarSlot(i) {
+    const P = est.p[i];
+    const box = document.getElementById('rev' + i);
+    if (!P.exp || !P.met) { box.textContent = 'Elige el experimento y el método.'; return; }
+    box.innerHTML = resumenHTML(revisarP(P));
+  }
+
+  async function enviar() {
+    leer();
+    const msg = document.getElementById('envMsg');
+    const [A, B] = est.p;
+    if (!A.exp || !A.met || !B.exp || !B.met) { msg.innerHTML = '<span class="mal">Elige experimento y método en los dos proyectos.</span>'; return; }
+    if (A.exp === B.exp) { msg.innerHTML = '<span class="mal">Los dos proyectos deben ser experimentos distintos.</span>'; return; }
+    if (A.met === B.met) { msg.innerHTML = '<span class="mal">Los dos proyectos deben usar métodos distintos.</span>'; return; }
+    if (![A.raz, A.con, B.raz, B.con].every((t) => t.trim())) { msg.innerHTML = '<span class="mal">Escribe razonamiento y conclusión en los dos proyectos.</span>'; return; }
+    msg.textContent = 'Enviando…';
+    const ra = revisarP(A), rb = revisarP(B);
+    if (!(await leerVentana())) { msg.innerHTML = '<span class="mal">El plazo está cerrado. Tu trabajo no quedó registrado; avísale al docente.</span>'; return; }
+    const pack = (P, r) => ({ exp: P.exp, met: P.met, d: dNum(P, C.EXP[P.exp]), filas: rowsArr(P), res: P.res, err: P.err, raz: P.raz, con: P.con, auto: r });
+    const reg = {
+      sesion: SID, actividad: 'entrega', carnet: est.cu, nombre: est.ap + ' ' + est.no,
+      respuesta: { car: est.car, p: [pack(A, ra), pack(B, rb)] },
+      puntaje: ra.total + rb.total
+    };
+    const { error } = await SB.from('respuestas').insert(reg);
+    msg.innerHTML = error ? '<span class="mal">No se pudo enviar. Revisa tu conexión y vuelve a intentar.</span>' : '<span class="ok">Enviado. Si cambias algo y lo vuelves a enviar, vale lo último.</span>';
+  }
+
   function registro() {
     cont.innerHTML = `
       <div class="caja">
         <h2>Entra con tus datos</h2>
-        <p class="etq">Tus datos aparecerán en la lista del docente. Usa tu carnet de identidad y tu C.U. tal como aparecen en tu registro.</p>
+        <p class="etq">Usa tu carnet de identidad y tu C.U. tal como aparecen en tu registro.</p>
         <div class="grid2">
           <label>Apellidos<input id="r-ap" value="${esc(est.ap)}" autocomplete="off"></label>
           <label>Nombres<input id="r-no" value="${esc(est.no)}" autocomplete="off"></label>
           <label>C.U.<input id="r-cu" inputmode="numeric" value="${esc(est.cu)}"></label>
           <label>Carrera<select id="r-car"><option value="">Elige</option>${CARRERAS.map((c) => `<option ${c === est.car ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
         </div>
-        <button id="r-ok" style="min-height:44px;padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;width:100%">Continuar</button>
+        <button class="bt" id="r-ok">Continuar</button>
         <p id="r-err" class="msg mal"></p>
       </div>`;
     document.getElementById('r-ok').onclick = () => {
@@ -80,139 +251,14 @@
       if (!ap || !no || !cu || !car) { document.getElementById('r-err').textContent = 'Completa todos los campos.'; return; }
       Object.assign(est, { ap, no, cu, car });
       guardar();
-      elegir();
+      pintar();
     };
-  }
-
-  function elegir() {
-    cont.innerHTML = `
-      <div class="caja">
-        <h2>Hola, ${esc(est.no)}. Elige tu experimento</h2>
-        <p class="etq">Eliges uno solo. Lo haces en casa, con materiales que ya tienes. Puedes elegir el método numérico que quieras.</p>
-        <div class="opc">
-          <button class="bt" data-e="vaso">1 · El vaso cónico<br><span class="etq">Regla y un envase de volumen conocido</span></button>
-          <button class="bt" data-e="pendulo">2 · El péndulo<br><span class="etq">Cuerda, una tuerca, regla y cronómetro</span></button>
-          <button class="bt" data-e="caida">3 · La caída con resistencia del aire<br><span class="etq">Una hoja de papel o tapa, regla y cronómetro</span></button>
-        </div>
-        ${est.exp ? '<p class="etq" style="margin-top:10px">Ya empezaste: ' + esc(C.EXP[est.exp].titulo) + '. Puedes seguir donde lo dejaste.</p>' : ''}
-      </div>`;
-    cont.querySelectorAll('.bt').forEach((b) => {
-      b.style.cssText = 'min-height:56px;padding:10px;border:1px solid #dfe3ec;border-radius:10px;background:#fff;text-align:left;font:inherit;cursor:pointer';
-      b.onclick = () => {
-        if (est.exp && est.exp !== b.dataset.e) { est.d = {}; est.met = ''; est.its = ''; est.res = ''; est.err = ''; est.raz = ''; est.con = ''; }
-        est.exp = b.dataset.e;
-        guardar();
-        experimento();
-      };
-    });
-  }
-
-  function experimento() {
-    const E = C.EXP[est.exp];
-    cont.innerHTML = `
-      <div class="caja">
-        <h2>${esc(E.titulo)}</h2>
-        <p class="etq">Material: ${esc(E.material)}</p>
-        <p><b>Qué hacer:</b></p>
-        <ol class="pasos">${E.pasos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
-      </div>
-      <div class="caja">
-        <h2>1 · Tus medidas</h2>
-        <p class="etq">Escribe los números con coma o con punto. Sin unidades.</p>
-        <div class="grid2">
-          ${E.campos.map((c) => `<label>${esc(c.t)}<input data-d="${c.k}" inputmode="decimal" value="${esc(est.d[c.k] || '')}"></label>`).join('')}
-        </div>
-      </div>
-      <div class="caja">
-        <h2>2 · Tu método</h2>
-        <label>Método que usaste
-          <select id="met"><option value="">Elige</option>
-            ${['Bisección', 'Falsa posición', 'Newton-Raphson', 'Secante', 'Otro'].map((m) => `<option ${m === est.met ? 'selected' : ''}>${m}</option>`).join('')}
-          </select></label>
-        <label>Tus iteraciones (una por línea, así: número ; x ; valor de la función)
-          <textarea id="its" placeholder="1 ; 5,000 ; 0,250">${esc(est.its)}</textarea></label>
-        <label>${esc(E.respuesta)}<input id="res" inputmode="decimal" value="${esc(est.res)}"></label>
-        <label>${esc(E.comparar)}<input id="err" inputmode="decimal" value="${esc(est.err)}"></label>
-        <p class="etq">${esc(E.errorTexto)}</p>
-      </div>
-      <div class="caja">
-        <h2>3 · Razonamiento y conclusión</h2>
-        <label>¿Por qué elegiste ese método? ¿Qué errores crees que tiene tu medida?
-          <textarea id="raz" placeholder="Escribe tu razonamiento">${esc(est.raz)}</textarea></label>
-        <label>Conclusión: ¿qué resultado obtuviste y qué significa?
-          <textarea id="con" placeholder="Escribe tu conclusión">${esc(est.con)}</textarea></label>
-      </div>
-      <div class="caja">
-        <button id="chk" style="min-height:44px;padding:10px 14px;border:0;border-radius:8px;background:#e7ebf3;color:#1d2330;font-weight:600;width:100%">Revisar mis números</button>
-        <p id="chkMsg" class="msg"></p>
-        <button id="env" style="margin-top:10px;min-height:44px;padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;width:100%">Enviar mi mini proyecto</button>
-        <p id="envMsg" class="msg"></p>
-        <p class="etq"><button id="cambiar" style="background:none;color:#2563eb;padding:6px 0;min-height:0;font-weight:500">Cambiar de experimento</button></p>
-      </div>`;
-
-    const leer = () => {
-      cont.querySelectorAll('[data-d]').forEach((i) => { est.d[i.dataset.d] = i.value; });
-      est.met = document.getElementById('met').value;
-      est.its = document.getElementById('its').value;
-      est.res = document.getElementById('res').value;
-      est.err = document.getElementById('err').value;
-      est.raz = document.getElementById('raz').value;
-      est.con = document.getElementById('con').value;
-      guardar();
-    };
-    cont.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', leer));
-    cont.querySelectorAll('input,textarea').forEach((i) => i.addEventListener('input', leer));
-
-    document.getElementById('chk').onclick = () => {
-      leer();
-      const r = C.revisar(est.exp, datosNum(), C.num(est.res), C.num(est.err));
-      const m = document.getElementById('chkMsg');
-      const linea = (ok, t) => `${t}: ${ok ? '<span class="ok">✓</span>' : '<span class="mal">✗</span>'}`;
-      const res = C.num(est.res);
-      const nota = res !== null && r.respuesta === 0 && res !== null ? (C.EXP[est.exp].revisar(datosNum(), res).nota || '') : '';
-      m.innerHTML = linea(r.datos === 10, 'Datos completos') + ' · ' + linea(r.respuesta === 30, 'Respuesta final') + ' · ' + linea(r.comparacion === 20, 'Comparación') +
-        '<br>' + (nota ? esc(nota) : '') + '<br>Puntaje automático: ' + r.auto + ' de 60. Los otros 40 puntos los pone el docente.';
-    };
-
-    document.getElementById('env').onclick = async () => {
-      leer();
-      const msg = document.getElementById('envMsg');
-      if (!est.raz.trim() || !est.con.trim()) { msg.innerHTML = '<span class="mal">Escribe el razonamiento y la conclusión antes de enviar.</span>'; return; }
-      const r = C.revisar(est.exp, datosNum(), C.num(est.res), C.num(est.err));
-      msg.textContent = 'Enviando…';
-      const abiertoAhora = await leerVentana();
-      if (!abiertoAhora) { msg.innerHTML = '<span class="mal">El plazo está cerrado. Tu trabajo no quedó registrado; avísale al docente.</span>'; return; }
-      const reg = {
-        sesion: SID, actividad: 'entrega', carnet: est.cu, nombre: est.ap + ' ' + est.no,
-        respuesta: { car: est.car, exp: est.exp, datos: datosNum(), met: est.met, its: est.its, res: est.res, err: est.err, raz: est.raz, con: est.con, auto: r },
-        puntaje: r.auto
-      };
-      const { error } = await SB.from('respuestas').insert(reg);
-      msg.innerHTML = error ? '<span class="mal">No se pudo enviar. Revisa tu conexión y vuelve a intentar.</span>' : '<span class="ok">Enviado. Si cambias algo y lo vuelves a enviar, vale lo último.</span>';
-    };
-
-    document.getElementById('cambiar').onclick = () => { leer(); elegir(); };
-  }
-
-  function datosNum() {
-    const o = {};
-    C.EXP[est.exp].campos.forEach((c) => { o[c.k] = C.num(est.d[c.k]); });
-    return o;
   }
 
   async function arranque() {
     document.getElementById('e-con').textContent = '';
     await leerVentana();
-    // El registro y las medidas se pueden hacer siempre; el envío solo con el plazo abierto.
-    if (!est.cu || !est.ap) registro();
-    else if (!est.exp) elegir();
-    else experimento();
-    if (!abierto) {
-      const aviso = document.createElement('div');
-      aviso.className = 'caja';
-      aviso.innerHTML = '<p><b>El plazo todavía no está abierto.</b> Puedes trabajar tus medidas; el envío se habilita cuando el docente abra el plazo.</p>';
-      cont.prepend(aviso);
-    }
+    if (!est.cu || !est.ap) registro(); else pintar();
   }
   arranque();
 })();
