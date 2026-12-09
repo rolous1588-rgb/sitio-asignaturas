@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini proyecto para casa · Métodos Numéricos</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="../base/me.css?v=2">
+<style>
+  .caja { background:#fff; border:1px solid #dfe3ec; border-radius:12px; padding:14px; margin:12px 0; }
+  .caja h2 { font-size:18px; margin:0 0 8px; }
+  .caja textarea { min-height:90px; }
+  .opc { display:grid; gap:10px; }
+  .opc button { text-align:left; }
+  .pasos li { margin-bottom:6px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+  @media (max-width:420px) { .grid2 { grid-template-columns:1fr; } }
+  .msg { font-size:14px; margin-top:8px; }
+  .ok { color:#15803d; font-weight:600; }
+  .mal { color:#b91c1c; font-weight:600; }
+  label { display:block; font-size:14px; margin-bottom:8px; }
+  input, select, textarea { width:100%; box-sizing:border-box; font:inherit; padding:10px; border:1px solid #dfe3ec; border-radius:8px; }
+  .etq { font-size:13px; color:#5b6475; }
+</style>
+</head>
+<body class="est">
+<header class="est-barra">
+  <div class="est-barra-in">
+    <div class="marca">Métodos Numéricos<small>Mini proyecto para casa</small></div>
+    <span class="punto" id="e-con"></span>
+  </div>
+</header>
+<main class="est-cont" id="cont" style="padding:12px;max-width:720px;margin:0 auto;overflow-wrap:anywhere"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../base/config.js?v=me2"></script>
+<script src="js/casa-motor.js?v=1"></script>
+<script>
+(function () {
+  const SID = 'mn-casa';
+  const SB = supabase.createClient(window.II_CONFIG.SUPABASE_URL, window.II_CONFIG.SUPABASE_KEY);
+  const C = window.CASA;
+  const cont = document.getElementById('cont');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const CARRERAS = ['Ingeniería Eléctrica', 'Ingeniería Electrónica', 'Ingeniería Electromecánica', 'Ingeniería Mecatrónica', 'Ingeniería Biomédica'];
+  let est = JSON.parse(localStorage.getItem('mncasa-v1') || 'null') || { ap: '', no: '', cu: '', car: '', exp: null, d: {}, met: '', its: '', res: '', err: '', raz: '', con: '' };
+  let abierto = null; // estado de la ventana (extra.abre / cierra)
+
+  const guardar = () => { try { localStorage.setItem('mncasa-v1', JSON.stringify(est)); } catch (e) {} };
+
+  async function leerVentana() {
+    const { data } = await SB.from('estado_sesion').select('extra').eq('sesion', SID).maybeSingle();
+    const x = (data && data.extra) || {};
+    const ahora = Date.now();
+    const abre = x.abre ? Date.parse(x.abre) : null;
+    const cierra = x.cierra ? Date.parse(x.cierra) : null;
+    abierto = !!(abre && ahora >= abre && (!cierra || ahora <= cierra));
+    return abierto;
+  }
+
+  function registro() {
+    cont.innerHTML = `
+      <div class="caja">
+        <h2>Entra con tus datos</h2>
+        <p class="etq">Tus datos aparecerán en la lista del docente. Usa tu carnet de identidad y tu C.U. tal como aparecen en tu registro.</p>
+        <div class="grid2">
+          <label>Apellidos<input id="r-ap" value="${esc(est.ap)}" autocomplete="off"></label>
+          <label>Nombres<input id="r-no" value="${esc(est.no)}" autocomplete="off"></label>
+          <label>C.U.<input id="r-cu" inputmode="numeric" value="${esc(est.cu)}"></label>
+          <label>Carrera<select id="r-car"><option value="">Elige</option>${CARRERAS.map((c) => `<option ${c === est.car ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        </div>
+        <button id="r-ok" style="min-height:44px;padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;width:100%">Continuar</button>
+        <p id="r-err" class="msg mal"></p>
+      </div>`;
+    document.getElementById('r-ok').onclick = () => {
+      const ap = document.getElementById('r-ap').value.trim();
+      const no = document.getElementById('r-no').value.trim();
+      const cu = document.getElementById('r-cu').value.trim();
+      const car = document.getElementById('r-car').value;
+      if (!ap || !no || !cu || !car) { document.getElementById('r-err').textContent = 'Completa todos los campos.'; return; }
+      Object.assign(est, { ap, no, cu, car });
+      guardar();
+      elegir();
+    };
+  }
+
+  function elegir() {
+    cont.innerHTML = `
+      <div class="caja">
+        <h2>Hola, ${esc(est.no)}. Elige tu experimento</h2>
+        <p class="etq">Eliges uno solo. Lo haces en casa, con materiales que ya tienes. Puedes elegir el método numérico que quieras.</p>
+        <div class="opc">
+          <button class="bt" data-e="vaso">1 · El vaso cónico<br><span class="etq">Regla y un envase de volumen conocido</span></button>
+          <button class="bt" data-e="pendulo">2 · El péndulo<br><span class="etq">Cuerda, una tuerca, regla y cronómetro</span></button>
+          <button class="bt" data-e="caida">3 · La caída con resistencia del aire<br><span class="etq">Una hoja de papel o tapa, regla y cronómetro</span></button>
+        </div>
+        ${est.exp ? '<p class="etq" style="margin-top:10px">Ya empezaste: ' + esc(C.EXP[est.exp].titulo) + '. Puedes seguir donde lo dejaste.</p>' : ''}
+      </div>`;
+    cont.querySelectorAll('.bt').forEach((b) => {
+      b.style.cssText = 'min-height:56px;padding:10px;border:1px solid #dfe3ec;border-radius:10px;background:#fff;text-align:left;font:inherit;cursor:pointer';
+      b.onclick = () => {
+        if (est.exp && est.exp !== b.dataset.e) { est.d = {}; est.met = ''; est.its = ''; est.res = ''; est.err = ''; est.raz = ''; est.con = ''; }
+        est.exp = b.dataset.e;
+        guardar();
+        experimento();
+      };
+    });
+  }
+
+  function experimento() {
+    const E = C.EXP[est.exp];
+    cont.innerHTML = `
+      <div class="caja">
+        <h2>${esc(E.titulo)}</h2>
+        <p class="etq">Material: ${esc(E.material)}</p>
+        <p><b>Qué hacer:</b></p>
+        <ol class="pasos">${E.pasos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+      </div>
+      <div class="caja">
+        <h2>1 · Tus medidas</h2>
+        <p class="etq">Escribe los números con coma o con punto. Sin unidades.</p>
+        <div class="grid2">
+          ${E.campos.map((c) => `<label>${esc(c.t)}<input data-d="${c.k}" inputmode="decimal" value="${esc(est.d[c.k] || '')}"></label>`).join('')}
+        </div>
+      </div>
+      <div class="caja">
+        <h2>2 · Tu método</h2>
+        <label>Método que usaste
+          <select id="met"><option value="">Elige</option>
+            ${['Bisección', 'Falsa posición', 'Newton-Raphson', 'Secante', 'Otro'].map((m) => `<option ${m === est.met ? 'selected' : ''}>${m}</option>`).join('')}
+          </select></label>
+        <label>Tus iteraciones (una por línea, así: número ; x ; valor de la función)
+          <textarea id="its" placeholder="1 ; 5,000 ; 0,250">${esc(est.its)}</textarea></label>
+        <label>${esc(E.respuesta)}<input id="res" inputmode="decimal" value="${esc(est.res)}"></label>
+        <label>${esc(E.comparar)}<input id="err" inputmode="decimal" value="${esc(est.err)}"></label>
+        <p class="etq">${esc(E.errorTexto)}</p>
+      </div>
+      <div class="caja">
+        <h2>3 · Razonamiento y conclusión</h2>
+        <label>¿Por qué elegiste ese método? ¿Qué errores crees que tiene tu medida?
+          <textarea id="raz" placeholder="Escribe tu razonamiento">${esc(est.raz)}</textarea></label>
+        <label>Conclusión: ¿qué resultado obtuviste y qué significa?
+          <textarea id="con" placeholder="Escribe tu conclusión">${esc(est.con)}</textarea></label>
+      </div>
+      <div class="caja">
+        <button id="chk" style="min-height:44px;padding:10px 14px;border:0;border-radius:8px;background:#e7ebf3;color:#1d2330;font-weight:600;width:100%">Revisar mis números</button>
+        <p id="chkMsg" class="msg"></p>
+        <button id="env" style="margin-top:10px;min-height:44px;padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;width:100%">Enviar mi mini proyecto</button>
+        <p id="envMsg" class="msg"></p>
+        <p class="etq"><button id="cambiar" style="background:none;color:#2563eb;padding:6px 0;min-height:0;font-weight:500">Cambiar de experimento</button></p>
+      </div>`;
+
+    const leer = () => {
+      cont.querySelectorAll('[data-d]').forEach((i) => { est.d[i.dataset.d] = i.value; });
+      est.met = document.getElementById('met').value;
+      est.its = document.getElementById('its').value;
+      est.res = document.getElementById('res').value;
+      est.err = document.getElementById('err').value;
+      est.raz = document.getElementById('raz').value;
+      est.con = document.getElementById('con').value;
+      guardar();
+    };
+    cont.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', leer));
+    cont.querySelectorAll('input,textarea').forEach((i) => i.addEventListener('input', leer));
+
+    document.getElementById('chk').onclick = () => {
+      leer();
+      const r = C.revisar(est.exp, datosNum(), C.num(est.res), C.num(est.err));
+      const m = document.getElementById('chkMsg');
+      const linea = (ok, t) => `${t}: ${ok ? '<span class="ok">✓</span>' : '<span class="mal">✗</span>'}`;
+      const res = C.num(est.res);
+      const nota = res !== null && r.respuesta === 0 && res !== null ? (C.EXP[est.exp].revisar(datosNum(), res).nota || '') : '';
+      m.innerHTML = linea(r.datos === 10, 'Datos completos') + ' · ' + linea(r.respuesta === 30, 'Respuesta final') + ' · ' + linea(r.comparacion === 20, 'Comparación') +
+        '<br>' + (nota ? esc(nota) : '') + '<br>Puntaje automático: ' + r.auto + ' de 60. Los otros 40 puntos los pone el docente.';
+    };
+
+    document.getElementById('env').onclick = async () => {
+      leer();
+      const msg = document.getElementById('envMsg');
+      if (!est.raz.trim() || !est.con.trim()) { msg.innerHTML = '<span class="mal">Escribe el razonamiento y la conclusión antes de enviar.</span>'; return; }
+      const r = C.revisar(est.exp, datosNum(), C.num(est.res), C.num(est.err));
+      msg.textContent = 'Enviando…';
+      const abiertoAhora = await leerVentana();
+      if (!abiertoAhora) { msg.innerHTML = '<span class="mal">El plazo está cerrado. Tu trabajo no quedó registrado; avísale al docente.</span>'; return; }
+      const reg = {
+        sesion: SID, actividad: 'entrega', carnet: est.cu, nombre: est.ap + ' ' + est.no,
+        respuesta: { car: est.car, exp: est.exp, datos: datosNum(), met: est.met, its: est.its, res: est.res, err: est.err, raz: est.raz, con: est.con, auto: r },
+        puntaje: r.auto
+      };
+      const { error } = await SB.from('respuestas').insert(reg);
+      msg.innerHTML = error ? '<span class="mal">No se pudo enviar. Revisa tu conexión y vuelve a intentar.</span>' : '<span class="ok">Enviado. Si cambias algo y lo vuelves a enviar, vale lo último.</span>';
+    };
+
+    document.getElementById('cambiar').onclick = () => { leer(); elegir(); };
+  }
+
+  function datosNum() {
+    const o = {};
+    C.EXP[est.exp].campos.forEach((c) => { o[c.k] = C.num(est.d[c.k]); });
+    return o;
+  }
+
+  async function arranque() {
+    document.getElementById('e-con').textContent = '';
+    await leerVentana();
+    // El registro y las medidas se pueden hacer siempre; el envío solo con el plazo abierto.
+    if (!est.cu || !est.ap) registro();
+    else if (!est.exp) elegir();
+    else experimento();
+    if (!abierto) {
+      const aviso = document.createElement('div');
+      aviso.className = 'caja';
+      aviso.innerHTML = '<p><b>El plazo todavía no está abierto.</b> Puedes trabajar tus medidas; el envío se habilita cuando el docente abra el plazo.</p>';
+      cont.prepend(aviso);
+    }
+  }
+  arranque();
+})();
+</script>
+</body>
+</html>
